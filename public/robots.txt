@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /
+
+# Luminarex Dashboard - Private Application
+# No indexing allowed

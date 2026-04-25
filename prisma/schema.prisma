@@ -1,0 +1,184 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model AllegroToken {
+  id           Int      @id @default(autoincrement())
+  accessToken  String
+  refreshToken String
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Offer {
+  id            String  @id // Allegro offer ID
+  name          String
+  price         Float
+  stock         Int     @default(0)
+  status        String  @default("INACTIVE") // ACTIVE, INACTIVE, ENDED
+  visits        Int     @default(0)
+  watchers      Int     @default(0)
+  categoryId    String?
+  categoryPath  String?  // full breadcrumb: "Allegro > Dom i ogród > Narzędzia > Wkrętaki"
+  imageUrl      String?
+  externalId    String? // EAN or SKU
+  ean           String? // EAN code
+  purchasePrice Float? // koszt zakupu netto z Fakturowni
+  taxRate       Float   @default(23) // stawka VAT (%)
+  fakturowniaId String? // ID produktu w Fakturowni
+
+  // Delivery & SMART
+  deliveryMethod String? // SMART, ECONOMY, etc.
+  deliveryPrice  Float? // cena dostawy dla kupującego
+  smartEnabled   Boolean @default(false) // czy oferta ma SMART
+  handlingTime   String? // PT24H, PT48H (handling time)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  billingEntries  BillingEntry[]
+  orderItems      OrderItem[]
+  marginSnapshots MarginSnapshot[]
+  adReports       AdReport[]
+  problems        Problem[]
+}
+
+model BillingEntry {
+  id          String   @id // Allegro billing entry ID
+  offerId     String?
+  orderId     String?
+  type        String // e.g. "COMMISSION", "LISTING", "PROMO"
+  amount      Float // negative = charge, positive = refund
+  currency    String   @default("PLN") // PLN, CZK, HUF, EUR
+  description String?
+  occurredAt  DateTime
+  createdAt   DateTime @default(now())
+
+  offer Offer? @relation(fields: [offerId], references: [id])
+  order Order? @relation(fields: [orderId], references: [id])
+
+  @@index([offerId])
+  @@index([orderId])
+  @@index([occurredAt])
+}
+
+model Order {
+  id          String    @id // Allegro checkout form ID
+  buyerLogin  String?
+  totalAmount Float
+  currency    String    @default("PLN") // PLN, CZK, HUF, EUR
+  status      String // READY_FOR_PROCESSING, BOUGHT, etc.
+  paidAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  items          OrderItem[]
+  billingEntries BillingEntry[]
+}
+
+model OrderItem {
+  id        Int      @id @default(autoincrement())
+  orderId   String
+  offerId   String
+  quantity  Int
+  unitPrice Float // original price in original currency
+  currency  String   @default("PLN") // PLN, CZK, HUF, EUR
+  createdAt DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id])
+  offer Offer @relation(fields: [offerId], references: [id])
+
+  @@index([orderId])
+  @@index([offerId])
+}
+
+model MarginSnapshot {
+  id           Int      @id @default(autoincrement())
+  offerId      String
+  periodStart  DateTime
+  periodEnd    DateTime
+  revenue      Float // sum of order items
+  fees         Float // sum of billing entries (absolute value)
+  purchaseCost Float    @default(0) // koszt zakupu * quantity
+  margin       Float // revenue - fees - purchaseCost
+  marginPct    Float // margin / revenue * 100
+  createdAt    DateTime @default(now())
+
+  offer Offer @relation(fields: [offerId], references: [id])
+
+  @@index([offerId])
+  @@index([periodStart, periodEnd])
+}
+
+model AdReport {
+  id          Int      @id @default(autoincrement())
+  offerId     String?
+  offerName   String // original name from imported ad report
+  clicks      Int      @default(0)
+  impressions Int      @default(0)
+  cost        Float    @default(0)
+  sales       Float    @default(0)
+  roas        Float    @default(0)
+  reportDate  DateTime
+  createdAt   DateTime @default(now())
+
+  offer Offer? @relation(fields: [offerId], references: [id])
+
+  @@unique([offerName, reportDate])
+  @@index([offerId])
+  @@index([reportDate])
+}
+
+model SyncLog {
+  id        Int      @id @default(autoincrement())
+  type      String // OFFERS, ORDERS, BILLING, MARGIN, ADS
+  status    String // SUCCESS, ERROR
+  message   String?
+  itemCount Int      @default(0)
+  duration  Int      @default(0) // ms
+  createdAt DateTime @default(now())
+
+  @@index([type])
+  @@index([createdAt])
+}
+
+model Problem {
+  id            Int       @id @default(autoincrement())
+  offerId       String
+  type          String // LOW_MARGIN, HIGH_FEES, NO_SALES, LOW_STOCK, HIGH_ADS_COST, NEGATIVE_MARGIN, NO_PURCHASE_PRICE
+  severity      String // HIGH, MEDIUM, LOW
+  title         String // short description
+  description   String // detailed description
+  value         Float? // numeric value related to problem (e.g., margin %, fee amount)
+  status        String    @default("OPEN") // OPEN, RESOLVED, DISMISSED
+  detectedAt    DateTime  @default(now())
+  resolvedAt    DateTime?
+  dismissedAt   DateTime?
+  lastCheckedAt DateTime  @default(now())
+
+  offer Offer @relation(fields: [offerId], references: [id])
+
+  @@index([offerId])
+  @@index([type])
+  @@index([status])
+  @@index([detectedAt])
+}
+
+model AdReportUpload {
+  id           Int       @id @default(autoincrement())
+  filename     String // oryginalna nazwa pliku (zawiera okres danych)
+  startDate    DateTime? // początek okresu danych (jeśli da się wyciągnąć z nazwy)
+  endDate      DateTime? // koniec okresu danych
+  itemCount    Int       @default(0) // ile wierszy zaimportowano
+  matchedCount Int       @default(0) // ile dopasowano do ofert
+  uploadedAt   DateTime  @default(now())
+
+  @@index([uploadedAt])
+  @@map("VinseoUpload") // historyczna nazwa tabeli — nie zmieniamy w DB
+}
