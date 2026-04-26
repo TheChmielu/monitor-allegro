@@ -79,13 +79,6 @@ Per-offer margin computed as `revenue − gross purchase cost − total fees`, w
 - order-level fees (e.g. Allegro shipping) are split between offers proportionally to their value, excluding SMART listings,
 - monthly margin snapshots (`MarginSnapshot`) are precomputed for fast dashboard aggregations.
 
-## Security
-
-- Authentication: password → HTTP-only cookie (24h), enforced by Next.js middleware on `/monitor/*`
-- Allegro OAuth token persisted in DB with auto-refresh
-- Headers: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex`
-- Cron endpoints protected by `CRON_SECRET`
-
 ## Author
 
 **Orbisnet Tomasz Chmielewski**

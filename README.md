@@ -79,13 +79,6 @@ Marża per oferta liczona jako `przychód − koszt zakupu brutto − suma opła
 - opłaty zamówieniowe (np. dostawa Allegro) dzielone między oferty proporcjonalnie do ich wartości, z pominięciem ofert SMART,
 - snapshoty marży są wstępnie wyliczane miesięcznie (`MarginSnapshot`) dla wydajnych agregacji w dashboardzie.
 
-## Bezpieczeństwo
-
-- Autentykacja: hasło → HTTP-only cookie (24h), middleware Next.js egzekwuje na `/monitor/*`
-- Token OAuth Allegro w bazie z auto-refreshem
-- Nagłówki: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex`
-- Endpointy cronowe chronione `CRON_SECRET`
-
 ## Autor
 
 **Orbisnet Tomasz Chmielewski**
